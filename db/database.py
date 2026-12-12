@@ -370,8 +370,12 @@ def registrar_notificacion(cita_id: int, canal: str, estado: str = "enviado"):
             )
 
 
-# Inicializar al importar
-init_db()
+# Inicializar solo si no estamos en CI y hay conexión disponible
+if not os.getenv("CI_MODE"):
+    try:
+        init_db()
+    except Exception as _e:
+        print(f"[AVISO] No se pudo inicializar la BD al arrancar: {_e}")
 
 if __name__ == "__main__":
     print("MySQL SANNA OK")

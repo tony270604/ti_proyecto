@@ -1,0 +1,35 @@
+# ── Secretos — nunca deben entrar en la imagen ────────────────────────────────
+.env
+.env.*
+
+# ── Base de datos local ────────────────────────────────────────────────────────
+db/sanna.db
+db/data/
+
+# ── Python ────────────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.egg-info/
+dist/
+build/
+
+# ── Entornos virtuales ─────────────────────────────────────────────────────────
+venv/
+env/
+.venv/
+
+# ── Git e IDE ─────────────────────────────────────────────────────────────────
+.git/
+.github/
+.gitignore
+.vscode/
+.idea/
+
+# ── Documentación e imágenes del repo ─────────────────────────────────────────
+*.md
+image.png
+
+# ── Tests y scripts locales ────────────────────────────────────────────────────
+test_*.py

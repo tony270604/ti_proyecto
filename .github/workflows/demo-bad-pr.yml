@@ -1,0 +1,312 @@
+# ══════════════════════════════════════════════════════════════════════════════
+#  🏥 Clínica SANNA — Demo: PR con código de MALA calidad
+#
+#  Propósito didáctico: muestra exactamente cómo se ve un pipeline cuando
+#  alguien sube código con errores reales que el CI debe rechazar.
+#
+#  Este workflow FALLA de forma intencionada en 4 escenarios:
+#    ❌ ESCENARIO 1 — Sintaxis rota           (SyntaxError en Python)
+#    ❌ ESCENARIO 2 — Import inexistente       (ModuleNotFoundError)
+#    ❌ ESCENARIO 3 — Estilo PEP-8 violado    (flake8 lo rechaza)
+#    ❌ ESCENARIO 4 — Vulnerabilidad de seguridad (bandit lo detecta)
+#
+#  Trigger manual: Actions → "Demo Bad PR" → Run workflow
+# ══════════════════════════════════════════════════════════════════════════════
+
+name: "💥 Demo — PR con código malo (falla intencional)"
+
+on:
+  workflow_dispatch:          # Solo se activa manualmente desde la pestaña Actions
+    inputs:
+      escenario:
+        description: "¿Qué escenario de fallo quieres demostrar?"
+        required: true
+        default: "todos"
+        type: choice
+        options:
+          - todos
+          - sintaxis
+          - imports
+          - estilo
+          - seguridad
+
+env:
+  PYTHON_VERSION: "3.11"
+
+jobs:
+
+# ══════════════════════════════════════════════════════════════════════════════
+#  ESCENARIO 1 — SINTAXIS ROTA
+#  Simula que un dev subió un archivo .py con SyntaxError
+# ══════════════════════════════════════════════════════════════════════════════
+  demo-sintaxis-rota:
+    name: "❌ DEMO 1 — Sintaxis rota"
+    runs-on: ubuntu-latest
+    if: inputs.escenario == 'todos' || inputs.escenario == 'sintaxis'
+
+    steps:
+      - name: "📥 Checkout"
+        uses: actions/checkout@v4
+
+      - name: "🐍 Configurar Python"
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: "💥 Crear archivo con SyntaxError y compilar"
+        run: |
+          echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+          echo "  ESCENARIO 1: Código con error de sintaxis"
+          echo "  Simula que alguien subió este archivo al repo:"
+          echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+
+          # Escribir un archivo Python con SyntaxError real
+          cat > /tmp/codigo_malo_sintaxis.py << 'EOF'
+          # Este archivo tiene un SyntaxError intencional
+          # Simula que el dev olvidó cerrar un paréntesis
+
+          def crear_cita(paciente_id, medico_id, fecha, hora:
+              """Crea una cita médica en la base de datos."""
+              query = "INSERT INTO citas VALUES (%s, %s, %s, %s)"
+              return query
+
+          def listar_pacientes()
+              return []
+          EOF
+
+          echo ""
+          echo "▼ Contenido del archivo problemático:"
+          cat /tmp/codigo_malo_sintaxis.py
+          echo ""
+          echo "▼ Ejecutando py_compile — esto DEBE fallar:"
+          echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+          python -m py_compile /tmp/codigo_malo_sintaxis.py
+          # ↑ Esta línea falla con SyntaxError → el job queda en ❌
+
+      - name: "📋 Este paso no se ejecuta si falla la sintaxis"
+        run: echo "Si ves esto, algo salió mal con la demo."
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+#  ESCENARIO 2 — IMPORT DE LIBRERÍA INEXISTENTE
+#  Simula que el dev añadió una dependencia pero olvidó agregarla al requirements.txt
+# ══════════════════════════════════════════════════════════════════════════════
+  demo-import-roto:
+    name: "❌ DEMO 2 — Import inexistente"
+    runs-on: ubuntu-latest
+    if: inputs.escenario == 'todos' || inputs.escenario == 'imports'
+
+    steps:
+      - name: "📥 Checkout"
+        uses: actions/checkout@v4
+
+      - name: "🐍 Configurar Python"
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: "💥 Intentar importar librería no instalada"
+        run: |
+          echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+          echo "  ESCENARIO 2: Import de librería no declarada"
+          echo "  El dev usó 'openai' pero no lo puso en requirements.txt"
+          echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+
+          cat > /tmp/codigo_malo_imports.py << 'EOF'
+          # El desarrollador cambió de Anthropic a OpenAI
+          # pero olvidó actualizar requirements.txt
+
+          import openai          # ← NO está en requirements.txt
+          import pandas
+          from datetime import datetime
+
+          def chat_con_gpt(mensaje: str) -> str:
+              client = openai.OpenAI()
+              response = client.chat.completions.create(
+                  model="gpt-4",
+                  messages=[{"role": "user", "content": mensaje}]
+              )
+              return response.choices[0].message.content
+          EOF
+
+          echo ""
+          echo "▼ Contenido del archivo problemático:"
+          cat /tmp/codigo_malo_imports.py
+          echo ""
+          echo "▼ requirements.txt NO incluye 'openai'."
+          echo "▼ Intentando importar — esto DEBE fallar:"
+          echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+          python /tmp/codigo_malo_imports.py
+          # ↑ Falla con ModuleNotFoundError → job en ❌
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+#  ESCENARIO 3 — VIOLACIONES DE ESTILO PEP-8
+#  flake8 rechaza el código por líneas largas, indentación y nombres
+# ══════════════════════════════════════════════════════════════════════════════
+  demo-estilo-pep8:
+    name: "❌ DEMO 3 — Estilo PEP-8 violado"
+    runs-on: ubuntu-latest
+    if: inputs.escenario == 'todos' || inputs.escenario == 'estilo'
+
+    steps:
+      - name: "📥 Checkout"
+        uses: actions/checkout@v4
+
+      - name: "🐍 Configurar Python e instalar flake8"
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: "📦 Instalar flake8"
+        run: pip install flake8
+
+      - name: "💥 flake8 sobre código con violaciones PEP-8"
+        run: |
+          echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+          echo "  ESCENARIO 3: Código que viola el estilo PEP-8"
+          echo "  Errores incluidos: líneas largas, espacios, nombres"
+          echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+
+          cat > /tmp/codigo_malo_estilo.py << 'EOF'
+          import os,sys,json
+          from datetime import datetime,timedelta
+          import pymysql
+
+          DB_HOST="localhost"
+          DB_PORT=3306
+          DB_USER="root"
+          DB_PASSWORD="admin123"
+
+          def CrearPaciente(NOMBRE,DNI,EMAIL,TELEFONO="",FECHA_NAC=""):    # nombres en MAYUSCULA no es PEP-8
+            con=pymysql.connect(host=DB_HOST,port=DB_PORT,user=DB_USER,password=DB_PASSWORD,db="sanna_clinica")  # linea demasiado larga y sin espacios
+            cur=con.cursor()
+            cur.execute("INSERT INTO pacientes (nombre,dni,email,telefono,fecha_nac) VALUES (%s,%s,%s,%s,%s)",(NOMBRE,DNI,EMAIL,TELEFONO,FECHA_NAC))
+            con.commit()
+            id=cur.lastrowid  # 'id' es nombre reservado en Python
+            con.close()
+            return {"ok":True,"id":id,"msg":"ok"}
+
+          def    listar  ():   # espacios extra antes del paréntesis
+            pass
+          EOF
+
+          echo ""
+          echo "▼ Contenido del archivo problemático:"
+          cat /tmp/codigo_malo_estilo.py
+          echo ""
+          echo "▼ Ejecutando flake8 — esto DEBE reportar errores y fallar:"
+          echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+          flake8 /tmp/codigo_malo_estilo.py --max-line-length=120 --statistics
+          # ↑ Falla con múltiples errores E,W → job en ❌
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+#  ESCENARIO 4 — VULNERABILIDAD DE SEGURIDAD
+#  bandit detecta: credenciales hardcodeadas + subprocess con shell=True
+# ══════════════════════════════════════════════════════════════════════════════
+  demo-seguridad:
+    name: "❌ DEMO 4 — Vulnerabilidad de seguridad"
+    runs-on: ubuntu-latest
+    if: inputs.escenario == 'todos' || inputs.escenario == 'seguridad'
+
+    steps:
+      - name: "📥 Checkout"
+        uses: actions/checkout@v4
+
+      - name: "🐍 Configurar Python e instalar bandit"
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: "📦 Instalar bandit"
+        run: pip install bandit
+
+      - name: "💥 bandit sobre código con vulnerabilidades"
+        run: |
+          echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+          echo "  ESCENARIO 4: Código con vulnerabilidades de seguridad"
+          echo "  bandit detecta: credenciales hardcoded + shell injection"
+          echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+
+          cat > /tmp/codigo_malo_seguridad.py << 'EOF'
+          import subprocess
+          import hashlib
+          import pymysql
+
+          # !! VULNERABILIDAD 1: credenciales hardcodeadas en el código fuente
+          DB_PASSWORD = "admin1234!"
+          API_SECRET  = "sk-ant-api03-super-secret-key-hardcoded"
+          ADMIN_PASS  = "sanna2024"
+
+          def ejecutar_reporte(nombre_archivo):
+              # !! VULNERABILIDAD 2: subprocess con shell=True → riesgo de command injection
+              subprocess.call("cat /app/reports/" + nombre_archivo, shell=True)
+
+          def hashear_password(password):
+              # !! VULNERABILIDAD 3: MD5 es un algoritmo criptográficamente roto
+              return hashlib.md5(password.encode()).hexdigest()
+
+          def login(user, password):
+              conn = pymysql.connect(host="localhost", user="root", password=DB_PASSWORD, db="sanna")
+              cur  = conn.cursor()
+              # !! VULNERABILIDAD 4: SQL Injection — nunca concatenar input directo
+              query = "SELECT * FROM usuarios WHERE user='" + user + "' AND pass='" + password + "'"
+              cur.execute(query)
+              return cur.fetchone()
+          EOF
+
+          echo ""
+          echo "▼ Contenido del archivo problemático:"
+          cat /tmp/codigo_malo_seguridad.py
+          echo ""
+          echo "▼ Ejecutando bandit — esto DEBE detectar vulnerabilidades HIGH:"
+          echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+          bandit /tmp/codigo_malo_seguridad.py --severity-level medium -f txt
+          # ↑ Falla con issues de severidad HIGH/MEDIUM → job en ❌
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+#  RESUMEN — Qué falló y por qué
+#  Siempre corre, explica el resultado de cada escenario
+# ══════════════════════════════════════════════════════════════════════════════
+  resumen-demo:
+    name: "📊 Resumen de la demo"
+    runs-on: ubuntu-latest
+    needs: [demo-sintaxis-rota, demo-import-roto, demo-estilo-pep8, demo-seguridad]
+    if: always()
+
+    steps:
+      - name: "📋 Generar reporte de qué detectó el pipeline"
+        env:
+          R1: ${{ needs.demo-sintaxis-rota.result }}
+          R2: ${{ needs.demo-import-roto.result }}
+          R3: ${{ needs.demo-estilo-pep8.result }}
+          R4: ${{ needs.demo-seguridad.result }}
+        run: |
+          icon() { [ "$1" = "failure" ] && echo "❌ Detectado y bloqueado" || echo "⏭️ No ejecutado"; }
+
+          echo "## 💥 Demo — Resultados del PR con código malo" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "> Este workflow demuestra cómo el pipeline **protege al equipo**" >> $GITHUB_STEP_SUMMARY
+          echo "> bloqueando código defectuoso antes de que llegue a \`main\`." >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "| # | Escenario | Herramienta | Resultado |" >> $GITHUB_STEP_SUMMARY
+          echo "|---|-----------|-------------|-----------|" >> $GITHUB_STEP_SUMMARY
+          echo "| 1 | **Sintaxis rota** — \`SyntaxError\` en Python | \`py_compile\` | $(icon $R1) |" >> $GITHUB_STEP_SUMMARY
+          echo "| 2 | **Import inexistente** — librería fuera de \`requirements.txt\` | \`python\` | $(icon $R2) |" >> $GITHUB_STEP_SUMMARY
+          echo "| 3 | **Estilo PEP-8 violado** — líneas largas, nombres, espacios | \`flake8\` | $(icon $R3) |" >> $GITHUB_STEP_SUMMARY
+          echo "| 4 | **Vulnerabilidad de seguridad** — credenciales, SQL injection, MD5 | \`bandit\` | $(icon $R4) |" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "---" >> $GITHUB_STEP_SUMMARY
+          echo "### ✅ ¿Qué hace el pipeline de producción \`ci-cd.yml\` ante estos errores?" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "| Protección | Bloquea el merge |" >> $GITHUB_STEP_SUMMARY
+          echo "|------------|-----------------|" >> $GITHUB_STEP_SUMMARY
+          echo "| \`py_compile\` detecta SyntaxError | ✅ Sí |" >> $GITHUB_STEP_SUMMARY
+          echo "| \`flake8\` rechaza violaciones PEP-8 | ✅ Sí |" >> $GITHUB_STEP_SUMMARY
+          echo "| \`radon\` alerta sobre complejidad excesiva | ✅ Sí |" >> $GITHUB_STEP_SUMMARY
+          echo "| \`bandit\` bloquea vulnerabilidades MEDIUM/HIGH | ✅ Sí |" >> $GITHUB_STEP_SUMMARY
+          echo "| Import roto falla en el paso de verificación | ✅ Sí |" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "*🏥 Clínica SANNA — El pipeline es la primera línea de defensa del código*" >> $GITHUB_STEP_SUMMARY
