@@ -1,21 +1,21 @@
 # ══════════════════════════════════════════════════════════════════════════════
 #  🏥 Clínica SANNA — Pipeline CI/CD con GitHub Actions
 #
-#  ┌─ JOB 1 · lint ──────────────────────────────────────────────────────────┐
-#  │  Calidad de código: flake8 (estilo PEP-8) + radon (complejidad)         │
-#  │  Seguridad:         bandit (vulnerabilidades OWASP en Python)            │
-#  └─────────────────────────────────────────────────────────────────────────┘
-#  ┌─ JOB 2 · ci ────────────────────────────────────────────────────────────┐
-#  │  Sintaxis, imports y Docker build                                        │
-#  │  Depende de: lint                                                        │
-#  └─────────────────────────────────────────────────────────────────────────┘
-#  ┌─ JOB 3 · cd ────────────────────────────────────────────────────────────┐
-#  │  Publica imagen en ghcr.io  (solo push a main)                          │
-#  │  Depende de: ci                                                          │
-#  └─────────────────────────────────────────────────────────────────────────┘
-#  ┌─ JOB 4 · report ────────────────────────────────────────────────────────┐
-#  │  Resumen visual en GitHub Step Summary (siempre corre, éxito o fallo)   │
-#  └─────────────────────────────────────────────────────────────────────────┘
+#  Estructura del repo: la RAÍZ del repositorio es sanna_clinica/
+#  (no hay subcarpeta, el código está directo en la raíz)
+#
+#  ┌─ JOB 1 · lint ─────────────────────────────────────────────────────────┐
+#  │  flake8 (PEP-8) · radon (complejidad) · bandit (seguridad OWASP)       │
+#  └────────────────────────────────────────────────────────────────────────┘
+#  ┌─ JOB 2 · ci ───────────────────────────────────────────────────────────┐
+#  │  Sintaxis · Imports · Docker build          depende de: lint           │
+#  └────────────────────────────────────────────────────────────────────────┘
+#  ┌─ JOB 3 · cd ───────────────────────────────────────────────────────────┐
+#  │  Publica imagen en ghcr.io   (solo push a main)   depende de: ci      │
+#  └────────────────────────────────────────────────────────────────────────┘
+#  ┌─ JOB 4 · report ───────────────────────────────────────────────────────┐
+#  │  Resumen visual en GitHub Step Summary   (siempre corre)               │
+#  └────────────────────────────────────────────────────────────────────────┘
 # ══════════════════════════════════════════════════════════════════════════════
 
 name: "🏥 CI/CD — Clínica SANNA"
@@ -29,16 +29,16 @@ on:
 
 # ── Permisos mínimos necesarios ───────────────────────────────────────────────
 permissions:
-  contents: read      # leer el repo
-  packages: write     # publicar en ghcr.io  ← fix del error "denied"
-  pull-requests: write  # comentar en PRs
+  contents: read
+  packages: write     # publicar en ghcr.io
+  pull-requests: write
 
 # ── Variables globales ────────────────────────────────────────────────────────
 env:
   PYTHON_VERSION: "3.11"
   IMAGE_NAME: ghcr.io/${{ github.repository_owner }}/sanna-clinica
 
-# ── Cancelar runs anteriores del mismo PR para ahorrar minutos ───────────────
+# ── Cancelar runs anteriores del mismo PR ────────────────────────────────────
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -47,16 +47,10 @@ jobs:
 
 # ══════════════════════════════════════════════════════════════════════════════
 #  JOB 1 — LINT & CALIDAD DE CÓDIGO
-#  flake8 · radon · bandit
-#  Corre en push Y en pull_request → bloquea merge si hay problemas
 # ══════════════════════════════════════════════════════════════════════════════
   lint:
     name: "🔎 Calidad & Seguridad"
     runs-on: ubuntu-latest
-
-    defaults:
-      run:
-        working-directory: sanna_clinica
 
     steps:
       - name: "📥 Checkout del código"
@@ -67,14 +61,13 @@ jobs:
         with:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: "pip"
-          cache-dependency-path: sanna_clinica/requirements.txt
 
       - name: "📦 Instalar herramientas de calidad"
         run: |
           python -m pip install --upgrade pip
-          pip install flake8 flake8-bugbear flake8-docstrings radon bandit
+          pip install flake8 flake8-bugbear radon bandit
 
-      # ── Linting PEP-8 con flake8 ─────────────────────────────────────────
+      # ── Linting PEP-8 ────────────────────────────────────────────────────
       - name: "🎨 flake8 — Estilo PEP-8"
         run: |
           echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
@@ -88,7 +81,7 @@ jobs:
             --count
           echo "✅ flake8 OK — código cumple estilo PEP-8"
 
-      # ── Complejidad ciclomática con radon ─────────────────────────────────
+      # ── Complejidad ciclomática ──────────────────────────────────────────
       - name: "📊 radon — Complejidad ciclomática"
         run: |
           echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
@@ -100,21 +93,21 @@ jobs:
           radon mi . --show
           echo "✅ radon OK — complejidad dentro de límites"
 
-      # ── Seguridad con bandit ──────────────────────────────────────────────
+      # ── Seguridad bandit ─────────────────────────────────────────────────
       - name: "🔒 bandit — Escaneo de seguridad OWASP"
         run: |
           echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
           echo " bandit — Buscando vulnerabilidades de seguridad"
           echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
           bandit -r . \
-            --exclude ./.git,./venv,./tests \
+            --exclude ./.git,./venv \
             --severity-level medium \
             --confidence-level medium \
             -f txt \
             --quiet
           echo "✅ bandit OK — sin vulnerabilidades críticas"
 
-      # ── Resumen de calidad en GITHUB_STEP_SUMMARY ─────────────────────────
+      # ── Resumen de calidad ───────────────────────────────────────────────
       - name: "📋 Resumen de calidad"
         if: always()
         run: |
@@ -131,17 +124,11 @@ jobs:
 
 # ══════════════════════════════════════════════════════════════════════════════
 #  JOB 2 — CI: INTEGRACIÓN CONTINUA
-#  Sintaxis · Imports · Docker build
-#  Depende de que lint pase
 # ══════════════════════════════════════════════════════════════════════════════
   ci:
     name: "🔍 Integración Continua"
     runs-on: ubuntu-latest
     needs: lint
-
-    defaults:
-      run:
-        working-directory: sanna_clinica
 
     steps:
       - name: "📥 Checkout del código"
@@ -152,35 +139,29 @@ jobs:
         with:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: "pip"
-          cache-dependency-path: sanna_clinica/requirements.txt
 
       - name: "📦 Instalar dependencias"
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      # ── Sintaxis de todos los módulos ─────────────────────────────────────
+      # ── Sintaxis ─────────────────────────────────────────────────────────
       - name: "✅ Verificar sintaxis Python"
         run: |
           echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
           echo " Verificando sintaxis de todos los módulos..."
           echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-          modules=(
-            "db/database.py"
-            "api/main.py"
-            "chatbot/chatbot.py"
-            "chatbot/booking.py"
-            "automation/email_sender.py"
-            "automation/telegram_sender.py"
-            "automation/scheduler.py"
-            "dashboard/app.py"
-          )
-          for m in "${modules[@]}"; do
-            python -m py_compile "$m" && echo "  ✔  $m"
-          done
+          python -m py_compile db/database.py        && echo "  ✔  db/database.py"
+          python -m py_compile api/main.py           && echo "  ✔  api/main.py"
+          python -m py_compile chatbot/chatbot.py    && echo "  ✔  chatbot/chatbot.py"
+          python -m py_compile chatbot/booking.py    && echo "  ✔  chatbot/booking.py"
+          python -m py_compile automation/email_sender.py    && echo "  ✔  automation/email_sender.py"
+          python -m py_compile automation/telegram_sender.py && echo "  ✔  automation/telegram_sender.py"
+          python -m py_compile automation/scheduler.py       && echo "  ✔  automation/scheduler.py"
+          python -m py_compile dashboard/app.py              && echo "  ✔  dashboard/app.py"
           echo "✅ Todos los módulos tienen sintaxis válida"
 
-      # ── Imports críticos ──────────────────────────────────────────────────
+      # ── Imports ──────────────────────────────────────────────────────────
       - name: "🔗 Verificar imports"
         env:
           CI_MODE: "1"
@@ -210,7 +191,7 @@ jobs:
           python -c "import twilio;     print('  ✔  Twilio     OK')"
           echo "✅ Todos los imports funcionan correctamente"
 
-      # ── Docker build ──────────────────────────────────────────────────────
+      # ── Docker build ─────────────────────────────────────────────────────
       - name: "🐳 Build Docker (validación)"
         run: |
           echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
@@ -220,7 +201,7 @@ jobs:
           echo "✅ Imagen Docker construida correctamente"
           docker images sanna-clinica:ci-test
 
-      # ── Resumen CI ────────────────────────────────────────────────────────
+      # ── Resumen CI ───────────────────────────────────────────────────────
       - name: "📋 Resumen CI"
         if: always()
         run: |
@@ -242,7 +223,6 @@ jobs:
 
 # ══════════════════════════════════════════════════════════════════════════════
 #  JOB 3 — CD: ENTREGA CONTINUA
-#  Publica imagen en ghcr.io — solo en push a main
 # ══════════════════════════════════════════════════════════════════════════════
   cd:
     name: "🚀 Entrega Continua"
@@ -250,14 +230,9 @@ jobs:
     needs: ci
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
 
-    # Permisos explícitos — fix del error "denied: installation not allowed"
     permissions:
       contents: read
       packages: write
-
-    defaults:
-      run:
-        working-directory: sanna_clinica
 
     steps:
       - name: "📥 Checkout del código"
@@ -286,12 +261,11 @@ jobs:
             org.opencontainers.image.title=Clínica SANNA
             org.opencontainers.image.description=Sistema de Gestión Médica
             org.opencontainers.image.vendor=Clínica SANNA
-            org.opencontainers.image.licenses=MIT
 
       - name: "🐳 Build y Push de imagen Docker"
         uses: docker/build-push-action@v5
         with:
-          context: sanna_clinica
+          context: .
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
@@ -303,12 +277,9 @@ jobs:
         run: |
           echo "## 🚀 Deploy Exitoso — Clínica SANNA" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          echo "### 📦 Imagen publicada en ghcr.io" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
           echo "| Campo   | Valor |" >> $GITHUB_STEP_SUMMARY
           echo "|---------|-------|" >> $GITHUB_STEP_SUMMARY
           echo "| Imagen  | \`${{ env.IMAGE_NAME }}:latest\` |" >> $GITHUB_STEP_SUMMARY
-          echo "| SHA tag | \`${{ steps.meta.outputs.version }}\` |" >> $GITHUB_STEP_SUMMARY
           echo "| Commit  | \`${{ github.sha }}\` |" >> $GITHUB_STEP_SUMMARY
           echo "| Autor   | **${{ github.actor }}** |" >> $GITHUB_STEP_SUMMARY
           echo "| Rama    | \`${{ github.ref_name }}\` |" >> $GITHUB_STEP_SUMMARY
@@ -319,14 +290,10 @@ jobs:
           echo "docker pull ${{ env.IMAGE_NAME }}:latest" >> $GITHUB_STEP_SUMMARY
           echo "docker-compose up" >> $GITHUB_STEP_SUMMARY
           echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "---" >> $GITHUB_STEP_SUMMARY
-          echo "> 🏥 **Clínica SANNA** — Pipeline completado exitosamente" >> $GITHUB_STEP_SUMMARY
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-#  JOB 4 — REPORT: RESUMEN GLOBAL DEL PIPELINE
-#  Siempre corre (éxito o fallo) y consolida el estado de todos los jobs
+#  JOB 4 — REPORT: RESUMEN GLOBAL (siempre corre)
 # ══════════════════════════════════════════════════════════════════════════════
   report:
     name: "📊 Reporte Final"
@@ -340,20 +307,18 @@ jobs:
           LINT_RESULT: ${{ needs.lint.result }}
           CI_RESULT:   ${{ needs.ci.result }}
         run: |
-          # Función helper para convertir resultado a emoji
           status_icon() {
             case "$1" in
-              success)  echo "✅ Pasó"   ;;
-              failure)  echo "❌ Falló"  ;;
-              skipped)  echo "⏭️ Omitido";;
-              *)        echo "⚠️ $1"     ;;
+              success)  echo "✅ Pasó"    ;;
+              failure)  echo "❌ Falló"   ;;
+              skipped)  echo "⏭️ Omitido" ;;
+              *)        echo "⚠️ $1"      ;;
             esac
           }
 
           LINT_ICON=$(status_icon "$LINT_RESULT")
           CI_ICON=$(status_icon "$CI_RESULT")
 
-          # Determinar resultado global
           if [[ "$LINT_RESULT" == "success" && "$CI_RESULT" == "success" ]]; then
             GLOBAL="✅ PIPELINE EXITOSO"
             GLOBAL_MSG="Todos los checks pasaron. El código está listo."
@@ -370,11 +335,11 @@ jobs:
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "| Job | Descripción | Resultado |" >> $GITHUB_STEP_SUMMARY
           echo "|-----|-------------|-----------|" >> $GITHUB_STEP_SUMMARY
-          echo "| 🔎 **lint**   | Calidad (flake8, radon, bandit) | $LINT_ICON |" >> $GITHUB_STEP_SUMMARY
-          echo "| 🔍 **ci**     | Sintaxis, imports, Docker build | $CI_ICON   |" >> $GITHUB_STEP_SUMMARY
+          echo "| 🔎 **lint** | Calidad (flake8, radon, bandit) | $LINT_ICON |" >> $GITHUB_STEP_SUMMARY
+          echo "| 🔍 **ci**   | Sintaxis, imports, Docker build | $CI_ICON   |" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          echo "| Dato       | Valor |" >> $GITHUB_STEP_SUMMARY
-          echo "|------------|-------|" >> $GITHUB_STEP_SUMMARY
+          echo "| Dato        | Valor |" >> $GITHUB_STEP_SUMMARY
+          echo "|-------------|-------|" >> $GITHUB_STEP_SUMMARY
           echo "| Repositorio | \`${{ github.repository }}\` |" >> $GITHUB_STEP_SUMMARY
           echo "| Rama        | \`${{ github.ref_name }}\`   |" >> $GITHUB_STEP_SUMMARY
           echo "| Commit      | \`${{ github.sha }}\`        |" >> $GITHUB_STEP_SUMMARY
