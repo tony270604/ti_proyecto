@@ -1,0 +1,71 @@
+# ─── Clínica SANNA - Docker Compose ────────────────────────────────────────────
+# Levanta dos servicios: API (FastAPI puerto 8000) + Dashboard (Streamlit puerto 8501)
+# Uso: docker-compose up --build
+version: "3.9"
+
+services:
+
+  # ── API FastAPI ───────────────────────────────────────────────────────────────
+  sanna-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: sanna_api
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env                          # Lee todas las variables del archivo .env
+    environment:
+      - DB_HOST=host.docker.internal  # Conecta al MySQL de tu laptop desde el contenedor
+      - DB_PORT=3306
+      - DB_USER=${DB_USER:-root}
+      - DB_PASSWORD=${DB_PASSWORD:-tony1234}
+      - DB_NAME=${DB_NAME:-sanna_clinica}
+    command: uvicorn api.main:app --host 0.0.0.0 --port 8000 --reload
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # Permite acceder al MySQL del host
+    networks:
+      - sanna-network
+
+  # ── Dashboard Streamlit ───────────────────────────────────────────────────────
+  sanna-dashboard:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: sanna_dashboard
+    restart: unless-stopped
+    ports:
+      - "8501:8501"
+    env_file:
+      - .env
+    environment:
+      - DB_HOST=host.docker.internal
+      - DB_PORT=3306
+      - DB_USER=${DB_USER:-root}
+      - DB_PASSWORD=${DB_PASSWORD:-tony1234}
+      - DB_NAME=${DB_NAME:-sanna_clinica}
+    command: >
+      streamlit run dashboard/app.py
+      --server.port=8501
+      --server.address=0.0.0.0
+      --server.headless=true
+      --browser.gatherUsageStats=false
+    depends_on:
+      sanna-api:
+        condition: service_healthy
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks:
+      - sanna-network
+
+# ── Red interna ───────────────────────────────────────────────────────────────
+networks:
+  sanna-network:
+    driver: bridge

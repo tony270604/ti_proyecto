@@ -1,0 +1,26 @@
+# ── Clínica SANNA - Dependencias Python ──────────────────────────────────────
+
+# Base de datos MySQL
+pymysql==1.1.1
+
+# API Backend
+fastapi>=0.111.0
+uvicorn[standard]>=0.29.0
+pydantic[email]>=2.7.1
+
+# Chatbot IA
+anthropic>=0.40.0
+
+# Dashboard
+streamlit>=1.35.0
+plotly>=5.22.0
+pandas>=2.2.2
+
+# Automatización correos
+# (smtplib es parte de la stdlib de Python, no requiere instalación)
+
+# Automatización WhatsApp (opcional - modo simulación si no está instalado)
+twilio>=9.1.0
+
+# Utilidades
+python-dotenv==1.0.1

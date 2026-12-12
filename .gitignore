@@ -1,0 +1,39 @@
+# Variables de entorno (NUNCA subir a Git)
+.env
+
+# Base de datos SQLite generada en runtime
+db/sanna.db
+db/data/
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+dist/
+build/
+*.egg
+.eggs/
+
+# Entorno virtual
+venv/
+env/
+.venv/
+.env/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Docker
+*.log
+
+# Streamlit
+.streamlit/
+
+# macOS
+.DS_Store

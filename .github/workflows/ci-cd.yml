@@ -1,0 +1,162 @@
+# ══════════════════════════════════════════════════════════════════════════════
+#  Clínica SANNA — Pipeline CI/CD con GitHub Actions
+#
+#  ┌─ CI (Integración Continua) ─────────────────────────────────────────────┐
+#  │  Se ejecuta en cada push y pull request a main / develop                │
+#  │  1. Instala dependencias Python                                          │
+#  │  2. Verifica imports y sintaxis (lint rápido)                            │
+#  │  3. Construye la imagen Docker para validar el Dockerfile                │
+#  └─────────────────────────────────────────────────────────────────────────┘
+#
+#  ┌─ CD (Entrega Continua) ──────────────────────────────────────────────────┐
+#  │  Se ejecuta solo cuando hay push a main (después de que CI pase)         │
+#  │  4. Publica la imagen Docker en GitHub Container Registry (ghcr.io)      │
+#  └─────────────────────────────────────────────────────────────────────────┘
+# ══════════════════════════════════════════════════════════════════════════════
+
+name: CI/CD — Clínica SANNA
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+# Variables globales disponibles en todos los jobs
+env:
+  PYTHON_VERSION: "3.11"
+  IMAGE_NAME: ghcr.io/${{ github.repository_owner }}/sanna-clinica
+
+jobs:
+
+  # ════════════════════════════════════════════════════════════════════════════
+  #  JOB 1 — CI: Integración Continua
+  #  Verifica que el código funciona antes de hacer cualquier despliegue
+  # ════════════════════════════════════════════════════════════════════════════
+  ci:
+    name: "🔍 Integración Continua"
+    runs-on: ubuntu-latest
+
+    steps:
+      # 1. Descargar el código del repositorio
+      - name: "📥 Checkout del código"
+        uses: actions/checkout@v4
+
+      # 2. Instalar Python
+      - name: "🐍 Configurar Python ${{ env.PYTHON_VERSION }}"
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: "pip"
+
+      # 3. Instalar dependencias
+      - name: "📦 Instalar dependencias"
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      # 4. Verificar sintaxis de los módulos principales
+      - name: "✅ Verificar sintaxis Python"
+        run: |
+          python -m py_compile db/database.py
+          python -m py_compile api/main.py
+          python -m py_compile chatbot/chatbot.py
+          python -m py_compile chatbot/booking.py
+          python -m py_compile automation/email_sender.py
+          python -m py_compile automation/telegram_sender.py
+          python -m py_compile automation/scheduler.py
+          python -m py_compile dashboard/app.py
+          echo "✅ Todos los módulos tienen sintaxis válida"
+
+      # 5. Verificar que los imports críticos funcionan
+      - name: "🔗 Verificar imports"
+        env:
+          ANTHROPIC_API_KEY: "dummy-key-for-ci"
+          DB_HOST: "localhost"
+          DB_PORT: "3306"
+          DB_USER: "root"
+          DB_PASSWORD: "ci_password"
+          DB_NAME: "sanna_clinica"
+          SMTP_HOST: "smtp.gmail.com"
+          SMTP_PORT: "587"
+          SMTP_USER: ""
+          SMTP_PASSWORD: ""
+          TELEGRAM_BOT_TOKEN: ""
+          TELEGRAM_CHAT_ID: ""
+        run: |
+          python -c "import fastapi; print('FastAPI:', fastapi.__version__)"
+          python -c "import uvicorn; print('Uvicorn OK')"
+          python -c "import pymysql; print('PyMySQL OK')"
+          python -c "import anthropic; print('Anthropic OK')"
+          python -c "import streamlit; print('Streamlit OK')"
+          python -c "import pandas; print('Pandas:', pandas.__version__)"
+          python -c "import plotly; print('Plotly OK')"
+          echo "✅ Todos los imports funcionan correctamente"
+
+      # 6. Construir imagen Docker para validar el Dockerfile
+      - name: "🐳 Build Docker (validación)"
+        run: |
+          docker build -t sanna-clinica:ci-test .
+          echo "✅ Imagen Docker construida correctamente"
+
+  # ════════════════════════════════════════════════════════════════════════════
+  #  JOB 2 — CD: Entrega Continua
+  #  Solo corre cuando CI pasa Y el push es a la rama main
+  #  Publica la imagen Docker en GitHub Container Registry
+  # ════════════════════════════════════════════════════════════════════════════
+  cd:
+    name: "🚀 Entrega Continua"
+    runs-on: ubuntu-latest
+    needs: ci                          # Solo corre si CI pasó
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+
+    steps:
+      - name: "📥 Checkout del código"
+        uses: actions/checkout@v4
+
+      # Login en GitHub Container Registry
+      - name: "🔐 Login en GitHub Container Registry"
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Configurar metadatos de la imagen (tags automáticos)
+      - name: "🏷️ Generar tags de la imagen"
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.IMAGE_NAME }}
+          tags: |
+            type=raw,value=latest
+            type=sha,prefix=sha-,format=short
+
+      # Construir y publicar la imagen Docker
+      - name: "🐳 Build y Push de imagen Docker"
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      # Resumen del deploy
+      - name: "📋 Resumen del despliegue"
+        run: |
+          echo "### 🏥 Clínica SANNA — Deploy exitoso" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "| Campo | Valor |" >> $GITHUB_STEP_SUMMARY
+          echo "|-------|-------|" >> $GITHUB_STEP_SUMMARY
+          echo "| Imagen | \`${{ env.IMAGE_NAME }}:latest\` |" >> $GITHUB_STEP_SUMMARY
+          echo "| Commit | \`${{ github.sha }}\` |" >> $GITHUB_STEP_SUMMARY
+          echo "| Autor  | ${{ github.actor }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Rama   | \`${{ github.ref_name }}\` |" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "**Para correr la imagen:**" >> $GITHUB_STEP_SUMMARY
+          echo "\`\`\`bash" >> $GITHUB_STEP_SUMMARY
+          echo "docker pull ${{ env.IMAGE_NAME }}:latest" >> $GITHUB_STEP_SUMMARY
+          echo "docker-compose up" >> $GITHUB_STEP_SUMMARY
+          echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
